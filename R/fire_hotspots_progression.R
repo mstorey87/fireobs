@@ -1,33 +1,39 @@
-#' Build fire progression polygons from a series of hotspots
+#' Build fire progression polygons from a series of Himawari hotspots
 #'
 #' @description
-#' Turns a time series of hotspot detections (e.g. Himawari hotspots from
-#' \code{\link{fire_hotspots_search_dea}()}) into fire progression polygons that accumulate over time:
+#' Turns a time series of Himawari hotspot detections (e.g. from
+#' \code{fire_hotspots_search_dea(..., sensors = "AHI")}) into fire progression polygons that accumulate over time:
 #' \enumerate{
-#'   \item every hotspot is turned into a square cell (\code{cell_size_deg}) centred on its position. The default,
-#'     0.024 degrees (about 2.2 x 2.7 km), is the size of a Himawari pixel over south-eastern Australia and slightly
-#'     bigger than the spacing between pixels, so neighbouring pixels always join up, whichever algorithm made them;
-#'   \item each position is counted once, at the first time it was seen;
-#'   \item at each time step (\code{time_step}), all cells seen up to that time are merged into one polygon, so each
-#'     step has the area burning or burnt so far (\code{cumulative}), which can only grow. The part that is new since
-#'     the previous step is returned as well (\code{new}).
+#'   \item the hotspots are placed on the \strong{pixel grid of the Himawari images}: the 2 km thermal (band 7) pixels,
+#'     a regular grid in the satellite's geostationary projection with pixel edges at multiples of
+#'     \code{pixel_size_m} (the same grid as the band 7 GeoTIFFs from \code{fire_himawari_download()}). On the ground
+#'     each pixel is a slightly slanted shape whose size depends on where it is (about 2.1 x 3.0 km over Bass Strait,
+#'     smaller further north). A pixel is \strong{burning if a hotspot falls in it}. WFABBA and BRIGHT AHI give their
+#'     hotspots at the pixel centres; SRSS / Landgate AHI give points on their own 0.02 degree lon/lat grid, which are
+#'     assigned to whichever image pixel they fall in;
+#'   \item each pixel is counted once, at the first time a hotspot fell in it;
+#'   \item at each time step (\code{time_step}), all pixels that have had a hotspot up to that time are merged into one
+#'     polygon (pixels side by side or corner to corner join up), so each step has the area burning or burnt so far
+#'     (\code{cumulative}), which can only grow. The part that is new since the previous step is returned as well
+#'     (\code{new}).
 #' }
 #'
-#' Because it is built from coarse pixels, the progression is blocky and overestimates the true burnt area: treat it
-#' as the area detected by the satellite. A position seen only once is still included. If the hotspots mix
-#' algorithms or satellites, their cells are merged together, so it is usually best to use one algorithm
-#' (e.g. \code{fire_hotspots_search_dea(..., algorithms = "BRIGHT AHI")}).
+#' Because it is built from 2 km pixels, the progression is blocky and overestimates the true burnt area: treat it as
+#' the area detected by Himawari. A pixel with only one hotspot is still included. If the hotspots mix algorithms,
+#' their pixels are merged together, so it is usually best to use one algorithm
+#' (e.g. \code{fire_hotspots_search_dea(..., algorithms = "BRIGHT AHI")}). The grid is the Himawari grid, so the
+#' function is meant for Himawari (AHI) hotspots, not other sensors.
 #'
-#' @param hotspots An `sf` POINT object of hotspots, e.g. from \code{fire_hotspots_search_dea()} or
-#'   \code{fire_hotspots_search()}. Any CRS.
+#' @param hotspots An `sf` POINT object of Himawari hotspots, e.g. from \code{fire_hotspots_search_dea()}. Any CRS.
 #' @param time_col Name of the POSIXct column with the detection time. Default `"datetimeutc"`.
 #' @param time_step Time between progression steps, as accepted by \code{seq()} and
 #'   \code{lubridate::floor_date()}, e.g. `"1 hour"` (default), `"10 mins"`, `"6 hours"`, `"1 day"`.
-#'   Steps follow local time at the fire, so `"1 day"` steps fall on local midnight.
-#' @param cell_size_deg Width of the square cell made around each hotspot, in degrees. Default 0.024 (Himawari).
-#'   Use a smaller value for finer sensors, e.g. about 0.004 for VIIRS 375 m.
+#'   Steps follow local time at the fire, so `"1 day"` steps fall on local midnight. Each step has the area
+#'   detected up to (and including) its time.
+#' @param pixel_size_m Size of the Himawari image pixels, in metres on the satellite's geostationary grid.
+#'   Default 2000, the band 7 thermal pixels the hotspots are detected from.
 #' @param clip_to Optional `sf`/`sfc` polygon (e.g. your search box). The progression is clipped to it, so the area is
-#'   the area inside it.
+#'   the area inside it, and pixels outside it are not counted.
 #' @param dest_file Optional path to a GeoPackage (`.gpkg`) to save the result, with layers
 #'   `progression_cumulative` and `progression_new`. An existing file is replaced.
 #'
@@ -35,7 +41,7 @@
 #'   if there are no hotspots:
 #'   \describe{
 #'     \item{cumulative}{The area detected up to each step: `datetimeutc`, `datetimelocal`, `n_cells`
-#'       (number of hotspot positions so far), `area_km2` and `area_ha`.}
+#'       (number of burning pixels so far), `area_km2` and `area_ha`.}
 #'     \item{new}{The part added since the previous step: `datetimeutc`, `datetimelocal`, `n_cells_added`,
 #'       `area_km2` and `area_ha`. Steps that added nothing are left out.}
 #'   }
@@ -62,7 +68,7 @@
 fire_hotspots_progression <- function(hotspots,
                                       time_col = "datetimeutc",
                                       time_step = "1 hour",
-                                      cell_size_deg = 0.024,
+                                      pixel_size_m = 2000,
                                       clip_to = NULL,
                                       dest_file = NULL) {
 
@@ -78,40 +84,48 @@ fire_hotspots_progression <- function(hotspots,
   if (!time_col %in% names(hotspots)) stop("Column '", time_col, "' not found in hotspots", call. = FALSE)
   checkmate::assert_posixct(hotspots[[time_col]], .var.name = time_col)
   checkmate::assert_string(time_step)
-  checkmate::assert_number(cell_size_deg, lower = 0, finite = TRUE)
-  if (cell_size_deg == 0) stop("cell_size_deg must be greater than 0", call. = FALSE)
+  checkmate::assert_number(pixel_size_m, lower = 1, finite = TRUE)
   if (!is.null(clip_to)) {
     checkmate::assert_multi_class(clip_to, c("sf", "sfc"))
     if (is.na(sf::st_crs(clip_to))) stop("clip_to has no CRS", call. = FALSE)
   }
   checkmate::assert_string(dest_file, null.ok = TRUE)
 
-  # local time zone, for the datetimelocal column
+  # local time zone, for the datetimelocal column and the time steps
   my_tz <- fire_get_timezone(hotspots)
   if (is.na(my_tz)) stop("Could not determine a time zone for the hotspots", call. = FALSE)
 
-  # ---- one cell per distinct hotspot position, at the first time it was seen ----
-  # (a position seen again later adds nothing new to the accumulated area)
-  hs_xy <- sf::st_coordinates(sf::st_transform(hotspots, 4326))
-  cells <- data.frame(time_utc = lubridate::with_tz(hotspots[[time_col]], "UTC"), lon = hs_xy[, 1], lat = hs_xy[, 2])
-  cells <- cells[!is.na(cells$time_utc), ]
+  # ---- the Himawari image pixel grid ----
+  # The 2 km thermal (band 7) pixels, which the hotspots are detected from, are a regular grid in the satellite's own
+  # projection with pixel edges at multiples of 2000 m (the same grid as the band 7 GeoTIFFs)
+  geos_crs <- "+proj=geos +lon_0=140.7 +h=35785863 +x_0=0 +y_0=0 +a=6378137 +b=6356752.3 +units=m +no_defs"
+  hs_xy <- sf::st_coordinates(sf::st_transform(hotspots, geos_crs))
+
+  # the pixel each hotspot falls in -> one row per burning pixel, stamped with the first time it was hit
+  cells <- data.frame(time_utc = lubridate::with_tz(hotspots[[time_col]], "UTC"),
+                      col = floor(hs_xy[, 1] / pixel_size_m),
+                      row = floor(hs_xy[, 2] / pixel_size_m))
+  cells <- cells[!is.na(cells$time_utc) & !is.na(cells$col) & !is.na(cells$row), ]
   cells <- cells[order(cells$time_utc), ]
-  cells <- cells[!duplicated(round(cells[c("lon", "lat")], 3)), ]
+  cells <- cells[!duplicated(cells[c("col", "row")]), ]
 
-  half <- cell_size_deg / 2
+  # the square of each burning pixel (1 m bigger all round, so pixels that only touch at a corner still join up)
+  pixel_centres <- sf::st_as_sf(data.frame(x = (cells$col + 0.5) * pixel_size_m,
+                                           y = (cells$row + 0.5) * pixel_size_m),
+                                coords = c("x", "y"), crs = geos_crs)
+  pixels <- sf::st_buffer(sf::st_geometry(pixel_centres), dist = pixel_size_m / 2 + 1, endCapStyle = "SQUARE")
 
-  # the squares and unions are done in plain lon/lat (planar), so the cell size is in degrees
+  # the clipping to clip_to is done in plain lon/lat (planar)
   s2_old <- suppressMessages(sf::sf_use_s2(FALSE))
   on.exit(suppressMessages(sf::sf_use_s2(s2_old)), add = TRUE)
 
-  # with clip_to, keep only the positions whose cell overlaps it
+  # with clip_to, keep only the pixels that overlap it
   clip_geom <- NULL
   if (!is.null(clip_to)) {
-    # (suppressMessages: sf notes that lon/lat is treated as planar and distances as degrees, which is intended)
     clip_geom <- suppressMessages(sf::st_union(sf::st_geometry(sf::st_transform(clip_to, 4326))))
-    cell_squares <- suppressMessages(suppressWarnings(
-      sf::st_buffer(sf::st_geometry(sf::st_as_sf(cells, coords = c("lon", "lat"), crs = 4326)), dist = half, endCapStyle = "SQUARE")))
-    cells <- cells[lengths(suppressMessages(sf::st_intersects(cell_squares, clip_geom))) > 0, ]
+    keep <- lengths(suppressMessages(sf::st_intersects(sf::st_transform(pixels, 4326), clip_geom))) > 0
+    cells <- cells[keep, ]
+    pixels <- pixels[keep]
     if (nrow(cells) == 0) {
       message("None of the hotspots fall inside clip_to, so there is no progression to build.")
       return(invisible(NULL))
@@ -126,47 +140,47 @@ fire_hotspots_progression <- function(hotspots,
                     by = time_step)
   step_times <- lubridate::with_tz(step_times, "UTC")
 
-  prev_geom <- NULL
+  # ---- merge the burning pixels, step by step ----
+  # the unions are done on the satellite grid; the result is then turned into lon/lat (and clipped)
+  prev_geom <- NULL      # all burning pixels so far, merged (satellite projection)
+  geom_ll <- NULL        # the same in lon/lat (clipped)
   prev_t <- step_times[1] - 1
   n_so_far <- 0
   cum_rows <- list()
   new_rows <- list()
 
   for (k in seq_along(step_times)) {
-    # the hotspot positions first seen since the previous step
-    added <- cells[cells$time_utc > prev_t & cells$time_utc <= step_times[k], ]
+    # the pixels first hit since the previous step
+    added <- which(cells$time_utc > prev_t & cells$time_utc <= step_times[k])
     prev_t <- step_times[k]
-    if (nrow(added) == 0 && is.null(prev_geom)) next      # nothing seen yet
-    n_so_far <- n_so_far + nrow(added)
+    if (length(added) == 0 && is.null(prev_geom)) next      # nothing seen yet
+    n_so_far <- n_so_far + length(added)
+    step_utc <- step_times[k]
 
-    geom <- prev_geom
-    if (nrow(added) > 0) {
-      # a square around each new position, merged (overlapping squares become one polygon) and clipped
-      # (suppressMessages: sf notes that lon/lat is treated as planar and distances as degrees, which is intended)
-      added_pts <- sf::st_geometry(sf::st_as_sf(added, coords = c("lon", "lat"), crs = 4326))
-      added_geom <- suppressMessages(suppressWarnings(
-        sf::st_union(sf::st_buffer(added_pts, dist = half, endCapStyle = "SQUARE"))))
-      if (!is.null(clip_geom)) added_geom <- suppressMessages(suppressWarnings(sf::st_intersection(added_geom, clip_geom)))
-      geom <- if (is.null(prev_geom)) added_geom else suppressMessages(sf::st_union(c(prev_geom, added_geom)))
-      geom <- suppressMessages(sf::st_make_valid(geom))
+    if (length(added) > 0) {
+      geom <- if (is.null(prev_geom)) sf::st_union(pixels[added]) else sf::st_union(c(prev_geom, pixels[added]))
+      geom <- sf::st_make_valid(geom)
+      geom_ll <- suppressMessages(sf::st_make_valid(sf::st_transform(geom, 4326)))
+      if (!is.null(clip_geom)) geom_ll <- suppressMessages(suppressWarnings(sf::st_intersection(geom_ll, clip_geom)))
+
+      # the part that is new since the previous step (everything, for the first step with hotspots)
+      new_geom <- if (is.null(prev_geom)) geom else sf::st_difference(geom, prev_geom)
+      if (length(new_geom) > 0 && !all(sf::st_is_empty(new_geom))) {
+        new_ll <- suppressMessages(sf::st_make_valid(sf::st_transform(new_geom, 4326)))
+        if (!is.null(clip_geom)) new_ll <- suppressMessages(suppressWarnings(sf::st_intersection(new_ll, clip_geom)))
+        if (length(new_ll) > 0 && !all(sf::st_is_empty(new_ll))) {
+          new_rows[[length(new_rows) + 1]] <- sf::st_sf(datetimeutc = step_utc,
+                                                        datetimelocal = lubridate::with_tz(step_utc, my_tz),
+                                                        n_cells_added = length(added),
+                                                        geometry = new_ll)
+        }
+      }
+      prev_geom <- geom
     }
 
-    step_utc <- step_times[k]
     cum_rows[[length(cum_rows) + 1]] <- sf::st_sf(datetimeutc = step_utc,
                                                   datetimelocal = lubridate::with_tz(step_utc, my_tz),
-                                                  n_cells = n_so_far, geometry = geom)
-
-    # the part that is new since the previous step (everything, for the first step with hotspots)
-    if (nrow(added) > 0) {
-      new_geom <- if (is.null(prev_geom)) geom else suppressMessages(sf::st_difference(geom, prev_geom))
-      if (length(new_geom) > 0 && !all(sf::st_is_empty(new_geom))) {
-        new_rows[[length(new_rows) + 1]] <- sf::st_sf(datetimeutc = step_utc,
-                                                      datetimelocal = lubridate::with_tz(step_utc, my_tz),
-                                                      n_cells_added = nrow(added),
-                                                      geometry = suppressMessages(sf::st_make_valid(new_geom)))
-      }
-    }
-    prev_geom <- geom
+                                                  n_cells = n_so_far, geometry = geom_ll)
   }
 
   # ---- combine and add areas (Australian Albers, EPSG:3577) ----
@@ -181,7 +195,7 @@ fire_hotspots_progression <- function(hotspots,
     prog_new$area_ha <- round(prog_new$area_km2 * 100)
   }
 
-  message(sprintf("Progression: %d time steps of %s, %d hotspot positions, final area %s ha",
+  message(sprintf("Progression: %d time steps of %s, %d burning Himawari pixels, final area %s ha",
                   nrow(prog_cumulative), time_step, n_so_far,
                   format(max(prog_cumulative$area_ha), big.mark = ",")))
 
