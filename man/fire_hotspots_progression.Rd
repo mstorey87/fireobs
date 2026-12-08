@@ -2,32 +2,32 @@
 % Please edit documentation in R/fire_hotspots_progression.R
 \name{fire_hotspots_progression}
 \alias{fire_hotspots_progression}
-\title{Build fire progression polygons from a series of hotspots}
+\title{Build fire progression polygons from a series of Himawari hotspots}
 \usage{
 fire_hotspots_progression(
   hotspots,
   time_col = "datetimeutc",
   time_step = "1 hour",
-  cell_size_deg = 0.024,
+  pixel_size_m = 2000,
   clip_to = NULL,
   dest_file = NULL
 )
 }
 \arguments{
-\item{hotspots}{An \code{sf} POINT object of hotspots, e.g. from \code{fire_hotspots_search_dea()} or
-\code{fire_hotspots_search()}. Any CRS.}
+\item{hotspots}{An \code{sf} POINT object of Himawari hotspots, e.g. from \code{fire_hotspots_search_dea()}. Any CRS.}
 
 \item{time_col}{Name of the POSIXct column with the detection time. Default \code{"datetimeutc"}.}
 
 \item{time_step}{Time between progression steps, as accepted by \code{seq()} and
 \code{lubridate::floor_date()}, e.g. \code{"1 hour"} (default), \code{"10 mins"}, \code{"6 hours"}, \code{"1 day"}.
-Steps follow local time at the fire, so \code{"1 day"} steps fall on local midnight.}
+Steps follow local time at the fire, so \code{"1 day"} steps fall on local midnight. Each step has the area
+detected up to (and including) its time.}
 
-\item{cell_size_deg}{Width of the square cell made around each hotspot, in degrees. Default 0.024 (Himawari).
-Use a smaller value for finer sensors, e.g. about 0.004 for VIIRS 375 m.}
+\item{pixel_size_m}{Size of the Himawari image pixels, in metres on the satellite's geostationary grid.
+Default 2000, the band 7 thermal pixels the hotspots are detected from.}
 
 \item{clip_to}{Optional \code{sf}/\code{sfc} polygon (e.g. your search box). The progression is clipped to it, so the area is
-the area inside it.}
+the area inside it, and pixels outside it are not counted.}
 
 \item{dest_file}{Optional path to a GeoPackage (\code{.gpkg}) to save the result, with layers
 \code{progression_cumulative} and \code{progression_new}. An existing file is replaced.}
@@ -37,7 +37,7 @@ A list of two \code{sf} objects in EPSG:4326 (one row per time step), or \code{N
 if there are no hotspots:
 \describe{
 \item{cumulative}{The area detected up to each step: \code{datetimeutc}, \code{datetimelocal}, \code{n_cells}
-(number of hotspot positions so far), \code{area_km2} and \code{area_ha}.}
+(number of burning pixels so far), \code{area_km2} and \code{area_ha}.}
 \item{new}{The part added since the previous step: \code{datetimeutc}, \code{datetimelocal}, \code{n_cells_added},
 \code{area_km2} and \code{area_ha}. Steps that added nothing are left out.}
 }
@@ -45,22 +45,28 @@ Use \code{sf::st_cast(result$cumulative, "POLYGON")} to get each separate fire a
 Areas are calculated in Australian Albers (EPSG:3577).
 }
 \description{
-Turns a time series of hotspot detections (e.g. Himawari hotspots from
-\code{\link{fire_hotspots_search_dea}()}) into fire progression polygons that accumulate over time:
+Turns a time series of Himawari hotspot detections (e.g. from
+\code{fire_hotspots_search_dea(..., sensors = "AHI")}) into fire progression polygons that accumulate over time:
 \enumerate{
-\item every hotspot is turned into a square cell (\code{cell_size_deg}) centred on its position. The default,
-0.024 degrees (about 2.2 x 2.7 km), is the size of a Himawari pixel over south-eastern Australia and slightly
-bigger than the spacing between pixels, so neighbouring pixels always join up, whichever algorithm made them;
-\item each position is counted once, at the first time it was seen;
-\item at each time step (\code{time_step}), all cells seen up to that time are merged into one polygon, so each
-step has the area burning or burnt so far (\code{cumulative}), which can only grow. The part that is new since
-the previous step is returned as well (\code{new}).
+\item the hotspots are placed on the \strong{pixel grid of the Himawari images}: the 2 km thermal (band 7) pixels,
+a regular grid in the satellite's geostationary projection with pixel edges at multiples of
+\code{pixel_size_m} (the same grid as the band 7 GeoTIFFs from \code{fire_himawari_download()}). On the ground
+each pixel is a slightly slanted shape whose size depends on where it is (about 2.1 x 3.0 km over Bass Strait,
+smaller further north). A pixel is \strong{burning if a hotspot falls in it}. WFABBA and BRIGHT AHI give their
+hotspots at the pixel centres; SRSS / Landgate AHI give points on their own 0.02 degree lon/lat grid, which are
+assigned to whichever image pixel they fall in;
+\item each pixel is counted once, at the first time a hotspot fell in it;
+\item at each time step (\code{time_step}), all pixels that have had a hotspot up to that time are merged into one
+polygon (pixels side by side or corner to corner join up), so each step has the area burning or burnt so far
+(\code{cumulative}), which can only grow. The part that is new since the previous step is returned as well
+(\code{new}).
 }
 
-Because it is built from coarse pixels, the progression is blocky and overestimates the true burnt area: treat it
-as the area detected by the satellite. A position seen only once is still included. If the hotspots mix
-algorithms or satellites, their cells are merged together, so it is usually best to use one algorithm
-(e.g. \code{fire_hotspots_search_dea(..., algorithms = "BRIGHT AHI")}).
+Because it is built from 2 km pixels, the progression is blocky and overestimates the true burnt area: treat it as
+the area detected by Himawari. A pixel with only one hotspot is still included. If the hotspots mix algorithms,
+their pixels are merged together, so it is usually best to use one algorithm
+(e.g. \code{fire_hotspots_search_dea(..., algorithms = "BRIGHT AHI")}). The grid is the Himawari grid, so the
+function is meant for Himawari (AHI) hotspots, not other sensors.
 }
 \examples{
 \dontrun{
