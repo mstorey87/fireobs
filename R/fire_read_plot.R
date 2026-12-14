@@ -2,13 +2,14 @@
 #'
 #' @param lineid ROS line id
 #' @param dbpassword password for database
+#' @param dbuser user name for database. Defaults to the CERMB_DB_USER environment variable.
 #'
 #' @returns grob
 #' @keywords internal
 #'
 #' @examples
 #' #
-fire_read_plot <- function(lineid,dbpassword){
+fire_read_plot <- function(lineid,dbpassword,dbuser=Sys.getenv("CERMB_DB_USER")){
 
 
   #don't reconnect if already connected
@@ -17,7 +18,7 @@ fire_read_plot <- function(lineid,dbpassword){
     DB <- DBI::dbConnect(
       RPostgres::Postgres(),
       dbname = "cermb_fires",
-      user = "mstorey",
+      user = dbuser,
       password = dbpassword,
       host = "charus.ad.uow.edu.au",
       port = 5432

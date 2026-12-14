@@ -10,7 +10,7 @@ test_that("fire_search_hotspots returns valid sf object with expected columns", 
   )
 
   # Use your mapkey from environment
-  mapkey <- "a5452249ca7c7a4ee2e1e6da787f57cc"
+  mapkey <- Sys.getenv("FIRMS_MAPKEY")
 
   # Temporary folder
   dest_folder <- tempdir()

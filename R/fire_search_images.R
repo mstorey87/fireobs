@@ -9,6 +9,7 @@
 #' @param end_time The end date-time (`POSIXct`) for the search window (e.g. "YYYY-mm-dd").
 #' @param dbpassword A character string with the database password.
 #' @param RDS Logical. If TRUE, connect to Amazon RDS database. If FALSE, connect to UOW database.
+#' @param dbuser User name for the UOW database. Defaults to the CERMB_DB_USER environment variable.
 #'
 #' @return An `sf` object containing any line scan polygons found in the database.
 #' If no results are found, a message is printed and `NULL` is returned.
@@ -37,7 +38,7 @@
 #'
 #' # Call function (replace 'mypassword' with your actual password)
 #' # images <- fire_search_images(blue_mtns_bbox, start_time, end_time, dbpassword = "mypassword")
-fire_search_images <- function(fire_bbox = fire_bbox_polygon(), start_time, end_time, dbpassword,RDS=FALSE) {
+fire_search_images <- function(fire_bbox = fire_bbox_polygon(), start_time, end_time, dbpassword,RDS=FALSE,dbuser=Sys.getenv("CERMB_DB_USER")) {
 
   # Check that start and end time are POSIXct
   checkmate::assert(inherits(start_time, "POSIXct"), "Error: times must be POSIXct")
@@ -77,7 +78,7 @@ fire_search_images <- function(fire_bbox = fire_bbox_polygon(), start_time, end_
     DB <- DBI::dbConnect(
       RPostgres::Postgres(),
       dbname = "cermb_fires",
-      user = "mstorey",
+      user = dbuser,
       password = dbpassword,
       host = "charus.ad.uow.edu.au",
       port = 5432

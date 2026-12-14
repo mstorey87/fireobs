@@ -13,7 +13,8 @@ fire_search_ros(
   rh = c(0, 100),
   windspeed = c(0, 100),
   progressions = TRUE,
-  dbpassword
+  dbpassword,
+  dbuser = Sys.getenv("CERMB_DB_USER")
 )
 }
 \arguments{
@@ -34,6 +35,8 @@ fire_search_ros(
 \item{progressions}{Logical. If \code{TRUE}, return an \code{sf} object with progressions. If \code{FALSE}, don't return progressions (to save processing time).}
 
 \item{dbpassword}{Database password for connecting to the fire progression database.}
+
+\item{dbuser}{Database user name. Defaults to the CERMB_DB_USER environment variable.}
 }
 \value{
 An \code{sf} object (default) or a \code{data.frame} containing fire progression attributes.

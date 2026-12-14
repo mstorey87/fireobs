@@ -16,6 +16,7 @@
 #' @param windspeed Wind speed range for search query in km/h
 #' @param progressions Logical. If `TRUE`, return an `sf` object with progressions. If `FALSE`, don't return progressions (to save processing time).
 #' @param dbpassword Database password for connecting to the fire progression database.
+#' @param dbuser Database user name. Defaults to the CERMB_DB_USER environment variable.
 #'
 #' @return An `sf` object (default) or a `data.frame` containing fire progression attributes.
 #' @export
@@ -30,7 +31,8 @@ fire_search_ros <- function(fire_bbox = fire_bbox_polygon(),
                             rh=c(0,100),
                             windspeed=c(0,100),
                             progressions = TRUE,
-                            dbpassword) {
+                            dbpassword,
+                            dbuser = Sys.getenv("CERMB_DB_USER")) {
 
   # Check inputs: start and end time must be POSIXct
   checkmate::assert(inherits(start_time, "POSIXct"), "Error: times must be POSIXct")
@@ -53,7 +55,7 @@ fire_search_ros <- function(fire_bbox = fire_bbox_polygon(),
     DB <- DBI::dbConnect(
       RPostgres::Postgres(),
       dbname = "cermb_fires",
-      user = "mstorey",
+      user = dbuser,
       password = dbpassword,
       host = "charus.ad.uow.edu.au",
       port = 5432

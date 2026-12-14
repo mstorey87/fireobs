@@ -9,7 +9,8 @@ fire_search_images(
   start_time,
   end_time,
   dbpassword,
-  RDS = FALSE
+  RDS = FALSE,
+  dbuser = Sys.getenv("CERMB_DB_USER")
 )
 }
 \arguments{
@@ -22,6 +23,8 @@ fire_search_images(
 \item{dbpassword}{A character string with the database password.}
 
 \item{RDS}{Logical. If TRUE, connect to Amazon RDS database. If FALSE, connect to UOW database.}
+
+\item{dbuser}{User name for the UOW database. Defaults to the CERMB_DB_USER environment variable.}
 }
 \value{
 An \code{sf} object containing any line scan polygons found in the database.

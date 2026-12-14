@@ -6,6 +6,7 @@
 #' @param nearest logical. TRUE returns only nearest station. FALSE returns all within buffer.
 #' @param dbpassword password for the CERMB database
 #' @param sf_point_id Add point id to output data. Leave as NULL to not add column.
+#' @param dbuser user name for the CERMB database. Defaults to the CERMB_DB_USER environment variable.
 #'
 #' @returns An `sf` object with AWS weather
 #'
@@ -13,7 +14,7 @@
 #'
 #' @examples
 #' #
-fire_cermb_weather <- function(sf_point,datetime,nearest=T,buffer_dist_km=250,dbpassword,sf_point_id=NULL){
+fire_cermb_weather <- function(sf_point,datetime,nearest=T,buffer_dist_km=250,dbpassword,sf_point_id=NULL,dbuser=Sys.getenv("CERMB_DB_USER")){
 
   # Check inputs
   checkmate::assert(inherits(datetime, "POSIXct"), "Error: times must be POSIXct")
@@ -33,7 +34,7 @@ fire_cermb_weather <- function(sf_point,datetime,nearest=T,buffer_dist_km=250,db
 
                        dbname = "cermb_weather",
 
-                       user = "mstorey",
+                       user = dbuser,
 
                        password = dbpassword,
 

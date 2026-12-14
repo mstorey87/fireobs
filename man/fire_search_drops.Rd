@@ -4,7 +4,12 @@
 \alias{fire_search_drops}
 \title{Search for aerial drop points}
 \usage{
-fire_search_drops(fire_bbox = fire_bbox_polygon(), start_time, end_time)
+fire_search_drops(
+  fire_bbox = fire_bbox_polygon(),
+  start_time,
+  end_time,
+  dbuser = Sys.getenv("CERMB_DB_USER")
+)
 }
 \arguments{
 \item{fire_bbox}{A polygon, usually fire bounding box, to search for images}

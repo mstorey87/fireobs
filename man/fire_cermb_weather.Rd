@@ -10,7 +10,8 @@ fire_cermb_weather(
   nearest = T,
   buffer_dist_km = 250,
   dbpassword,
-  sf_point_id = NULL
+  sf_point_id = NULL,
+  dbuser = Sys.getenv("CERMB_DB_USER")
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ fire_cermb_weather(
 \item{dbpassword}{password for the CERMB database}
 
 \item{sf_point_id}{Add point id to output data. Leave as NULL to not add column.}
+
+\item{dbuser}{user name for the CERMB database. Defaults to the CERMB_DB_USER environment variable.}
 }
 \value{
 An \code{sf} object with AWS weather

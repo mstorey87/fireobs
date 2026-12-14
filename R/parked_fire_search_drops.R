@@ -10,7 +10,7 @@
 #'
 #' @examples
 #' #dat.progs.sf <- fire_search_progs(fire_bbox=dat.bbox,start_time=datestart,end_time=dateend)
-fire_search_drops <- function(fire_bbox=fire_bbox_polygon(),start_time,end_time){
+fire_search_drops <- function(fire_bbox=fire_bbox_polygon(),start_time,end_time,dbuser=Sys.getenv("CERMB_DB_USER")){
 
 
 
@@ -28,7 +28,7 @@ fire_search_drops <- function(fire_bbox=fire_bbox_polygon(),start_time,end_time)
   #connect to database
   DB <- DBI::dbConnect(RPostgres::Postgres(),
                        dbname = "cermb_fires",
-                       user = "mstorey",
+                       user = dbuser,
                        password = dbpassword,
                        host = "charus.ad.uow.edu.au",
                        port = 5432)

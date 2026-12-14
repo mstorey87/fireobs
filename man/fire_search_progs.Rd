@@ -10,7 +10,8 @@ fire_search_progs(
   end_time,
   return_geom = TRUE,
   dbpassword,
-  RDS = FALSE
+  RDS = FALSE,
+  dbuser = Sys.getenv("CERMB_DB_USER")
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ fire_search_progs(
 \item{dbpassword}{Database password for connecting to the fire progression database.}
 
 \item{RDS}{Logical. If TRUE, connect to Amazon RDS database. If FALSE, connect to UOW database.}
+
+\item{dbuser}{User name for the UOW database. Defaults to the CERMB_DB_USER environment variable.}
 }
 \value{
 An \code{sf} object (default) or a \code{data.frame} containing fire progression attributes.

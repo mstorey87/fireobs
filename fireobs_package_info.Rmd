@@ -169,8 +169,8 @@ Download the data These are not cloud-optimised geotiffs, so we need to
 download the whole files, which can be slow. There is then a separate
 function to create the false colour RGBs. We can filter the data frame
 to download just some of the images. A copernicus account is required to
-download the data. I have defaulted the user name and password to my
-mstorey account, but this would need to be changed. Sign up here:
+download the data. Pass your own user name and password to the
+function. Sign up here:
 <https://dataspace.copernicus.eu/>
 
 ```{r}

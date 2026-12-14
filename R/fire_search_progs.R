@@ -13,6 +13,7 @@
 #' @param return_geom Logical. If `TRUE`, return an `sf` object with geometries. If `FALSE`, return a `data.frame` without geometry (faster).
 #' @param dbpassword Database password for connecting to the fire progression database.
 #' @param RDS Logical. If TRUE, connect to Amazon RDS database. If FALSE, connect to UOW database.
+#' @param dbuser User name for the UOW database. Defaults to the CERMB_DB_USER environment variable.
 #'
 #' @return An `sf` object (default) or a `data.frame` containing fire progression attributes.
 #' @export
@@ -55,7 +56,8 @@ fire_search_progs <- function(fire_bbox = fire_bbox_polygon(),
                               end_time,
                               return_geom = TRUE,
                               dbpassword,
-                              RDS=FALSE) {
+                              RDS=FALSE,
+                              dbuser=Sys.getenv("CERMB_DB_USER")) {
 
   # Check inputs: start and end time must be POSIXct
   checkmate::assert(inherits(start_time, "POSIXct"), "Error: times must be POSIXct")
@@ -94,7 +96,7 @@ fire_search_progs <- function(fire_bbox = fire_bbox_polygon(),
     DB <- DBI::dbConnect(
       RPostgres::Postgres(),
       dbname = "cermb_fires",
-      user = "mstorey",
+      user = dbuser,
       password = dbpassword,
       host = "charus.ad.uow.edu.au",
       port = 5432
@@ -198,7 +200,7 @@ fire_search_progs <- function(fire_bbox = fire_bbox_polygon(),
 #'   # #connect to database - the UOW fire progress database. needs a vpn connect to uow network,
 #'   DB <- DBI::dbConnect(RPostgres::Postgres(),
 #'                        dbname = "cermb_fires",
-#'                        user = "mstorey",
+#'                        user = dbuser,
 #'                        password = dbpassword,
 #'                        host = "charus.ad.uow.edu.au",
 #'                        port = 5432)

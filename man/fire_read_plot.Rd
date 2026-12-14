@@ -4,12 +4,14 @@
 \alias{fire_read_plot}
 \title{Read a pre-made fire scan image from database}
 \usage{
-fire_read_plot(lineid, dbpassword)
+fire_read_plot(lineid, dbpassword, dbuser = Sys.getenv("CERMB_DB_USER"))
 }
 \arguments{
 \item{lineid}{ROS line id}
 
 \item{dbpassword}{password for database}
+
+\item{dbuser}{user name for database. Defaults to the CERMB_DB_USER environment variable.}
 }
 \value{
 grob
