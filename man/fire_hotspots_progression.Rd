@@ -45,6 +45,9 @@ Use \code{sf::st_cast(result$cumulative, "POLYGON")} to get each separate fire a
 Areas are calculated in Australian Albers (EPSG:3577).
 }
 \description{
+\strong{Note} this function is a mixture of a previous function code and Claude code. The results from this have not been verified the polygons are merging correctly, or verified that the times are translated correctly.
+The polygon times should be compared to hotspots from other sources to make sure that times are being captured correctly.
+
 Turns a time series of Himawari hotspot detections (e.g. from
 \code{fire_hotspots_search_dea(..., sensors = "AHI")}) into fire progression polygons that accumulate over time:
 \enumerate{
